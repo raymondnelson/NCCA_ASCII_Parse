@@ -148,7 +148,7 @@ parseUniqueExams <- function(uniqueExamNames=uniqueExamNames,
       excludePatterns <- c("txt", "pdf", "csv", "doc", "Rda")
       # !grepl("txt|pdf|csv|Rda", examCharts)
       
-      examCharts <- examCharts[!grepl("txt|pdf|csv|Rda", examCharts)]
+      examCharts <- examCharts[!grepl("txt|pdf|csv|Rda|zip", examCharts)]
       
       # exam charts always start with "D"
       examCharts <- examCharts[which(str_sub(examCharts, 1, 1) == "D")]
