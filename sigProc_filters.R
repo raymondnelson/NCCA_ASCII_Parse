@@ -71,6 +71,17 @@
 
 
 
+### activity sensor ###
+
+# lowPass.0954537Hz.2nd
+
+
+
+
+
+
+
+
 
 #########################   LIC 2018 Auto EDA  ######################
 
@@ -610,6 +621,231 @@ lowPass8th.1181hz <- function(x=chartDF$c_AutoEDA,
 
 
 
+
+lowPass.0954537Hz.2nd <- function(x, GAIN=1.015003706e+04, zplane0 = -0.9721232901, zplane1 = 1.9717292029) {
+  # 2nd order Butterworth low-pass filter at .095454Hz
+  # to remove pulse noise from the seat activity sensor data
+  # called forward and backward to achieve zero-phase
+  # with a combined corner frequency of 0.075842Hz (-3db)
+  ###
+  # x input is a column vector from the time series 
+  # output is a filtered time series vector
+  ###
+  # initialize the registers
+  xv1 <- x[1]
+  xv2 <- x[1]
+  yv1 <- 0
+  yv2 <- 0
+  # inititalize the output
+  output <- rep(NA, length(x))
+  # use a loop
+  for (i in 1:length(x)) {
+    # shift the xv registers
+    xv0 <- xv1
+    xv1 <- xv2
+    # compute xv2
+    xv2 <- x[i] / GAIN
+    # shift the yv registers
+    yv0 <- yv1
+    yv1 <- yv2
+    # computer yv2
+    yv2 <- xv0 +
+      xv2 +
+      (2 * xv1) +
+      (zplane0 * yv0) +
+      (zplane1 * yv1)
+    # set the output
+    output[i] <- yv2
+  } # end loop
+  return(output)
+} # end lowPass.0954537Hz.2nd lowpass 2nd order 
+
+
+
+# #define GAIN   8.203200830e+01
+# 
+# static float xv[NZEROS+1], yv[NPOLES+1];
+# 
+# static void filterloop()
+# { for (;;)
+# { xv[0] = xv[1]; 
+# xv[1] = next input value / GAIN;
+# yv[0] = yv[1]; 
+# yv[1] =   (xv[0] + xv[1])
+# + (  0.9756192730 * yv[0]);
+# next output value = yv[1];
+# }
+# }
+
+
+
+
+lowPass.11784Hz <- function(x, GAIN = 8.203200830e+01, zplane = 0.9756192730) {
+  # first order low-pass filter 
+  # called forward and reverse to achieve zero phase
+  ###
+  xv1 <- x[1]
+  yv1 <- 0
+  output <- rep(NA, length(x))
+  for (i in 1:length(x)) {
+    xv0 <- xv1
+    xv1 <- x[i] / GAIN
+    yv0 <- yv1
+    yv1 <- (xv1 + xv0) + (zplane * yv0)
+    output[i] <- yv1
+  }
+  return(output)
+}
+
+
+
+# /* Digital filter designed by mkfilter/mkshape/gencode   A.J. Fisher
+# Command line: /var/www/html/anteeo.se/public_html/fisher/helpers/mkfilter -Bu -Bs -o 2 -a 2.6666666667e-02 6.6666666667e-02 -l */
+#   
+#   #define NZEROS 4
+#   #define NPOLES 4
+#   #define GAIN   1.194615832e+00
+#   
+#   static float xv[NZEROS+1], yv[NPOLES+1];
+# 
+# static void filterloop()
+# { for (;;)
+# { xv[0] = xv[1]; xv[1] = xv[2]; xv[2] = xv[3]; xv[3] = xv[4]; 
+# xv[4] = next input value / GAIN;
+# yv[0] = yv[1]; yv[1] = yv[2]; yv[2] = yv[3]; yv[3] = yv[4]; 
+# yv[4] =   (xv[0] + xv[4]) -   3.8597129798 * (xv[1] + xv[3]) +   5.7243460716 * xv[2]
+# + ( -0.7008967812 * yv[0]) + (  2.9423108701 * yv[1])
+# + ( -4.7650698196 * yv[2]) + (  3.5195371581 * yv[3]);
+# next output value = yv[4];
+# }
+# }
+
+
+# band stop filer for cardio pulseRate(
+  
+  
+bandStop.8hz2hz.2nd <- function (x) {
+  # bandstop filter to remove cardio noise from seat activity sensor data
+  # .8Hz to 2Hz
+  # called forward and backward to achieve zero phase
+  ###
+  
+  xv1 <- x[1]
+  xv2 <- x[1]
+  xv3 <- x[1]
+  xv4 <- x[4]
+  yv1 <- 0
+  yv2 <- 0
+  yv3 <- 0
+  yv4 <- 0
+  
+  output <- rep(NA, length(x))
+  
+  for(i in 1:length(x)) {
+    xv0 <- xv1
+    xv1 <- xv2
+    xv2 <- xv3
+    xv3 <- xv4
+    xv4 <- x[i] / 1.194615832e+00
+    yv0 <- yv1
+    yv1 <- yv2
+    yv2 <- yv3
+    yv3 <- yv4
+    yv4 <- (xv0 + xv4) - 
+      3.8597129798 * (xv1 + xv3) + 
+      5.7243460716 * xv2 + 
+      (-0.7008967812 * yv0) + 
+      (2.9423108701 * yv1) + 
+      (-4.7650698196 * yv2) + 
+      (3.5195371581 * yv3)
+      output[i] <- yv4
+  }
+  return(output)
+}
+
+
+
+# #define GAIN   1.390125419e+00
+# 
+# static float xv[NZEROS+1], yv[NPOLES+1];
+# 
+# static void filterloop()
+# { for (;;)
+# { xv[0] = xv[1]; xv[1] = xv[2]; xv[2] = xv[3]; xv[3] = xv[4]; xv[4] = xv[5]; xv[5] = xv[6]; xv[6] = xv[7]; xv[7] = xv[8]; 
+# xv[8] = next input value / GAIN;
+# yv[0] = yv[1]; yv[1] = yv[2]; yv[2] = yv[3]; yv[3] = yv[4]; yv[4] = yv[5]; yv[5] = yv[6]; yv[6] = yv[7]; yv[7] = yv[8]; 
+# yv[8] =   (xv[0] + xv[8]) -   7.7194259596 * (xv[1] + xv[7]) +  26.3460764300 * (xv[2] + xv[6])
+# -  51.9080916270 * (xv[3] + xv[5]) +  64.5629065210 * xv[4]
+# + ( -0.5174781998 * yv[0]) + (  4.3221602986 * yv[1])
+# + (-15.9769137360 * yv[2]) + ( 34.1295689110 * yv[3])
+# + (-46.0746887940 * yv[4]) + ( 40.2490210730 * yv[5])
+# + (-22.2181854570 * yv[6]) + (  7.0864984895 * yv[7]);
+# next output value = yv[8];
+# }
+# }
+
+
+bandStop.8hz2hz.4thOrder <- function (x) {
+  # bandstop filter to remove cardio noise from seat activity sensor data
+  # .8Hz to 2Hz
+  # called forward and backward to achieve zero phase
+  ###
+  
+  xv1 <- x[1]
+  xv2 <- x[1]
+  xv3 <- x[1]
+  xv4 <- x[1]
+  xv5 <- x[1]
+  xv6 <- x[1]
+  xv7 <- x[1]
+  xv8 <- x[1]
+  yv1 <- 0
+  yv2 <- 0
+  yv3 <- 0
+  yv4 <- 0
+  yv5 <- 0
+  yv6 <- 0
+  yv7 <- 0
+  yv8 <- 0
+  
+  
+  output <- rep(NA, length(x))
+  
+  for(i in 1:length(x)) {
+    xv0 <- xv1
+    xv1 <- xv2
+    xv2 <- xv3
+    xv3 <- xv4
+    xv4 <- xv5
+    xv5 <- xv6
+    xv6 <- xv7
+    xv7 <- xv8
+    xv8 <- x[i] / 1.390125419e+00
+    yv0 <- yv1
+    yv1 <- yv2
+    yv2 <- yv3
+    yv3 <- yv4
+    yv4 <- yv5
+    yv5 <- yv6
+    yv6 <- yv7
+    yv7 <- yv8
+    yv8 <- (xv0 + xv8) - 
+      7.7194259596 * (xv1 + xv7) + 
+      26.3460764300 * (xv2 + xv6) -
+      51.9080916270 * (xv3 + xv5) + 
+      64.5629065210 * xv4 + 
+      (-0.5174781998 * yv0) + 
+      (4.3221602986 * yv1) + 
+      (-15.9769137360 * yv2) + 
+      (34.1295689110 * yv3) + 
+      (-46.0746887940 * yv4) + 
+      (40.2490210730 * yv5) + 
+      (-22.2181854570 * yv6) + 
+      (7.0864984895 * yv7)
+    output[i] <- yv8
+  }
+  return(output)
+}
 
 
 
