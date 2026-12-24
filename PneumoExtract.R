@@ -18,8 +18,11 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
                             extract.params=extract.params, 
                             tRate="normal", 
                             aRate="normal") {
-  # pneumo feature extraction function 
-  # is called from the feature extraction function
+  # R function for respiration feature extraction
+  # modified 2026Nov20
+  # Raymond Nelson
+  ####
+  # called from the feature extraction function
   # x input is a data frame for a stimulus segment
   # other parameters are obtained from the parent and global environment
   # output is the segmentDF 
@@ -43,7 +46,7 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
     UPMeasurement <- tRate
     LPMeasurement <- aRate
     
-    # needed to manually steps through this function
+    # needed only to manually steps through this function
     # UPMeasurement <- "normal"
     # LPMeasurement <- "normal"
     
@@ -65,6 +68,12 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
   #### stop for inspection ####
   
   {
+    assign("extract.params", extract.params, pos=1)
+    # assign("extractList", extractList, pos=1)
+    assign("chartDF", chartDF, envir=.GlobalEnv)
+    assign("segmentName", segmentName, pos=1)
+    assign("sensorName", sensorName, pos=1)
+    
     assign("segmentDF", segmentDF, envir=.GlobalEnv)
     assign("stimOnsetRow", stimOnsetRow, envir=.GlobalEnv)
     assign("stimOffsetRow", stimOffsetRow, envir=.GlobalEnv)
@@ -74,51 +83,74 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
     assign("chartName", chartName, envir=.GlobalEnv)
     assign("seriesName", seriesName, envir=.GlobalEnv)
     assign("examName", examName, envir=.GlobalEnv)
+    
+    assign("tRate", tRate, envir=.GlobalEnv)
+    assign("aRate", aRate, envir=.GlobalEnv)
+    assign("UPMeasurement", UPMeasurement, envir=.GlobalEnv)
+    assign("LPMeasurement", LPMeasurement, envir=.GlobalEnv)
+    
+    assign("UPMeasurementRatio", UPMeasurementRatio, envir=.GlobalEnv)
+    assign("LPMeasurementRatio", LPMeasurementRatio, envir=.GlobalEnv)
+    
+    # stop()
   }
   
-
-  # if(all(examName=="DDaveTestMikeA0",
-  #        chartName=="02A",
-  #        seriesName=="1",
-  #        segmentName=="C3")) {
-  #   stop()
-  # }
+  #### stop for inspection ####
   
-  
-  #### get the stimulus indices ####
-  
-  {
-    # get the prestim segment indices
-    prestimOnset <- stimOnsetRow - (6*cps)
-    if(prestimOnset < 1) prestimOnset <- 1
-    prestimOffset <- stimOnsetRow - 1
-    if(prestimOffset < 1) prestimOffset <- 1
+  if(all(examName=="X001",
+         chartName=="02A",
+         seriesName=="1",
+         segmentName=="C3")) {
+    # stop()
   }
   
+  #### reset the extracted values ####
+  
   {
-    # reset the extracted values 
     segmentDF$UPneumoExtract <- ""
     segmentDF$LPneumoExtract <- ""
-
+    
     segmentDF$UPneumoMeasure <- 0
     segmentDF$LPneumoMeasure <- 0
     
+    # 2026Nov do not reset these when artifact extraction is called before feature extraction
     # segmentDF$UPneumo_a <- "0"
     # segmentDF$LPneumo_a <- "0"
     # segmentDF$Artifacts_a <- "0"
   }
   
+  #### get the stimulus indices ####
+  
   {
+    # get the prestim segment indices
+    prestimOnset <- stimOnsetRow - (7.5*cps)
+    if(prestimOnset < 1) prestimOnset <- 1
+    prestimOffset <- stimOnsetRow - 1
+    if(prestimOffset < 1) prestimOffset <- 1
+    
+    # get the rows for the measured segment
+    measuredSegmentRows <- c(stimOnsetRow:segEndRow)
+
+    # include the prestimulus
+    prestimRows <- c((stimOnsetRow-round(3.75*cps, 0)):(stimOnsetRow-1))
+
+    checkRows <- sort(unique((c(prestimRows, measuredSegmentRows))))
+    
     # get the responseOnsetRow and responseEndRow
     responseOnsetRow <- stimOnsetRow + 1 
     responseEndRow <- segEndRow + 1
     # correct for end row after the end of the segment 
     if(responseEndRow > nrow(segmentDF))  responseEndRow <- nrow(segmentDF) - 1
+    
   }
   
-  if(excludePneumoAnswerBuffer) {
-    # Nov 6, 2023
-    # buffer around the verbal answer 
+  #### compute the answer buffer ####
+  
+  # if(excludePneumoAnswerBuffer) {
+  {
+    
+    # excludePneumoAnswerBuffer is initialized in the NCCAASCII_init.R script
+    # buffer around the verbal answer
     # this is done here for artifacts
     # the answer sub-segment is excluded by the pneumoMeasurementF() in another script
     # pneumoAnsBuff is intialized in the NCCAASCII_init.R script
@@ -128,38 +160,37 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
     if(aBuffOff >= nrow(segmentDF)) aBuffOff <- nrow(segmentDF)
     
     ansBuffRows <- c(aBuffOn:aBuffOff)
+    
   }
   
-  #### submit the response indices to the time series data ####
+  #### get the artifacts ####
   
   {
     
-    # Dec 8, 2023
-    # add the prestim onset to the 2 pneumo extract columns
-    segmentDF$UPneumoExtract[prestimOnset] <- "prestimOnsetRow"
-    segmentDF$LPneumoExtract[prestimOnset] <- "prestimOnsetRow"
-    segmentDF$UPneumoExtract[prestimOffset] <- "prestimOffsetRow"
-    segmentDF$LPneumoExtract[prestimOffset] <- "prestimOffsetRow"
+    # get the artifacts for this segment
+
+    # segmentDF$UPneumo_a[which(outVcDF$outVcU != "0")] <- outVcDF$outVcU[which(outVcDF$outVcU != "0")]
+    # segmentDF$LPneumo_a[which(outVcDF$outVcL != "0")] <- outVcDF$outVcL[which(outVcDF$outVcL != "0")]
+
+    artifactRowsUP <- which(segmentDF$UPneumo_a != "0")
+    artifactRowsLP <- which(segmentDF$LPneumo_a != "0")
     
-    # add the stimulus and answer data to the 2 pneumo extract columns
-    segmentDF$UPneumoExtract[stimOnsetRow] <- "onsetRow"
-    segmentDF$LPneumoExtract[stimOnsetRow] <- "onsetRow"
-    segmentDF$UPneumoExtract[stimOffsetRow] <- "offsetRow"
-    segmentDF$LPneumoExtract[stimOffsetRow] <- "offsetRow"
-    segmentDF$UPneumoExtract[answerRow] <- "answerRow"
-    segmentDF$LPneumoExtract[answerRow] <- "answerRow"
-    
-    # add the response onset and response end data to the 2 pneumo extract columns
-    segmentDF$UPneumoExtract[responseOnsetRow] <- "responseOnsetRow"
-    segmentDF$LPneumoExtract[responseOnsetRow] <- "responseOnsetRow"
-    segmentDF$UPneumoExtract[responseEndRow] <- "responseEndRow"
-    segmentDF$LPneumoExtract[responseEndRow] <- "responseEndRow"
-    
-    # add the answer distortion buffer 
-    segmentDF$UPneumoExtract[aBuffOn] <- "aBuffOn"
-    segmentDF$UPneumoExtract[aBuffOff] <- "aBuffOff"
-    segmentDF$LPneumoExtract[aBuffOn] <- "aBuffOn"
-    segmentDF$LPneumoExtract[aBuffOff] <- "aBuffOff"  
+    # restrict the artifact search to the actual stimulus
+    artifactRowsUP <- artifactRowsUP[artifactRowsUP %in% checkRows]
+    artifactRowsLP <- artifactRowsLP[artifactRowsLP %in% checkRows]
+
+    # UPArtifacts <- artifactRowsUP[checkRows] != "0"
+    # LPArtifacts <- artifactRowsLP[checkRows] != "0"
+
+  }
+  
+  #### <> exit here if the both respiration sensors are artifacted 2026Nov27 ####
+  
+  if(length(artifactRowsUP) > 0 && length(artifactRowsLP) > 0) {
+    segmentDF$UPneumoMeasure[stimOnsetRow:stimOffsetRow] <- NA
+    segmentDF$LPneumoMeasure[stimOnsetRow:stimOffsetRow] <- NA
+    # View(segmentDF)
+    return(segmentDF)
   }
   
   #### get the respiration measurements ####
@@ -174,22 +205,25 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
     # assign("answerRow", answerRow, envir=.GlobalEnv)
     # stop()
     
+    prestimRows <- c(prestimOnset:prestimOffset)
+    measuredRows <- c(responseOnsetRow:responseEndRow)
+    
     tsDataUp <- segmentDF$c_UPneumoSm
     tsDataLp <- segmentDF$c_LPneumoSm
 
     # compute the pneumo excursion measurement
-    UPMeasurement <- pneumoMeasurementFn(dataVector=tsDataUp[responseOnsetRow:responseEndRow],
+    UPMeasurement <- pneumoMeasurementFn(dataVector=tsDataUp[measuredRows],
                                          verbalAnswer=answerRow,
-                                         pnBufferLen=pneumoMeasurementBuffer, 
-                                         output="mean")
-    LPMeasurement <- pneumoMeasurementFn(dataVector=tsDataLp[responseOnsetRow:responseEndRow],
+                                         pnBufferLen=pneumoMeasurementBuffer )
+    LPMeasurement <- pneumoMeasurementFn(dataVector=tsDataLp[measuredRows],
                                          verbalAnswer=answerRow,
-                                         pnBufferLen=pneumoMeasurementBuffer, 
-                                         output="mean")
+                                         pnBufferLen=pneumoMeasurementBuffer )
 
     # Dec 8 2023, compute the respiration prestim measurements
-    UPPrestimMeasurement <- pneumoMeasurementFn(tsDataUp[prestimOnset:prestimOffset])
-    LPPrestimMeasurement <- pneumoMeasurementFn(tsDataLp[prestimOnset:prestimOffset])
+    UPPrestimMeasurement <- pneumoMeasurementFn(tsDataUp[prestimRows],
+                                                pnBufferLen=pneumoMeasurementBuffer )
+    LPPrestimMeasurement <- pneumoMeasurementFn(tsDataLp[prestimRows],
+                                                pnBufferLen=pneumoMeasurementBuffer )
 
     # abort the measurements if the respiration rate is not normal
     if(tRate != "normal" || aRate != "normal") {
@@ -199,61 +233,99 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
       LPPrestimMeasurement <- "ONR"
     }
     
+    if(length(artifactRowsUP) > 0) {
+      # done after measurement, 
+      # in case one of the respiration sensors is not artifacted
+      UPMeasurement <- NA
+      UPPrestimMeasurement <- NA
+    }
+    
+    if(length(artifactRowsLP) > 0) {
+      # done after measurement, 
+      # in case one of the respiration sensors is not artifacted
+      LPMeasurement <- NA
+      LPPrestimMeasurement <- NA
+    }
+    
   }
   
   #### adjust the scale of the respiration measurements ####
   
-  # 2020-07-25
-  if( all(!is.na(UPMeasurement),
-          !is.na(LPMeasurement),
-          !is.na(UPPrestimMeasurement),
-          !is.na(LPPrestimMeasurement)) ) {
-    if( all(UPMeasurement != "ONR",
-            LPMeasurement != "ONR",
-            UPPrestimMeasurement != "ONR",
-            LPPrestimMeasurement != "ONR") ) {
-      
+  
+  # <> need to separate this by upper and lower 2026Nov29
+  
+  if( !is.na(UPMeasurement) && !is.na(UPPrestimMeasurement) ) {
+
+    if( UPMeasurement != "ONR" && UPPrestimMeasurement != "ONR" ) {
+
       # pneumoFEFactor is initialized in the NCCAASCII_init.R script
 
       UPMeasurement <- UPMeasurement * pneumoFEFactor
-      LPMeasurement <- LPMeasurement * pneumoFEFactor
 
       UPPrestimMeasurement <- UPPrestimMeasurement * pneumoFEFactor
-      LPPrestimMeasurement <- LPPrestimMeasurement * pneumoFEFactor
-      
-    }
-  } else {
-    
-    # if the respiration data are outside the normal range
-    
-    UPMeasurement <- NA
-    LPMeasurement <- NA
 
+    }
+
+  } else {
+
+    # if the respiration data are outside the normal range
+
+    UPMeasurement <- NA
     UPPrestimMeasurement <- NA
+
+  }
+  
+  if( !is.na(LPMeasurement) && !is.na(LPPrestimMeasurement) ) {
+
+    if( LPMeasurement != "ONR" && LPPrestimMeasurement != "ONR" ) {
+
+      # pneumoFEFactor is initialized in the NCCAASCII_init.R script
+
+      LPMeasurement <- LPMeasurement * pneumoFEFactor
+
+      LPPrestimMeasurement <- LPPrestimMeasurement * pneumoFEFactor
+
+    }
+
+  } else {
+
+    # if the respiration data are outside the normal range
+
+    LPMeasurement <- NA
     LPPrestimMeasurement <- NA
-    
+
   }
   
   
-  #### ARTIFACTS Sep 4, 2023 check the respiration data for ARTIFACTS ####
+  #### <> ARTIFACTS Sep 4, 2023 check the respiration data for ARTIFACTS ####
     
   
   {
-    assign("extract.params", extract.params, pos=1)
-    # assign("extractList", extractList, pos=1)
-    assign("chartDF", chartDF, envir=.GlobalEnv)
-    assign("segmentDF", segmentDF, pos=1)
-    assign("segmentName", segmentName, pos=1)
+    # assign("extract.params", extract.params, pos=1)
+    # # assign("extractList", extractList, pos=1)
+    # assign("chartDF", chartDF, envir=.GlobalEnv)
+    # assign("segmentDF", segmentDF, pos=1)
+    # assign("segmentName", segmentName, pos=1)
     # assign("sensorName", sensorName, pos=1)
-    assign("tRate", UPMeasurement, pos=1)
-    assign("aRate", LPMeasurement, pos=1)
+    # assign("tRate", UPMeasurement, pos=1)
+    # assign("aRate", LPMeasurement, pos=1)
+    
     assign("UPMeasurement", UPMeasurement, pos=1)
     assign("LPMeasurement", LPMeasurement, pos=1)
-    assign("tsDataUp", tsDataUp, pos=1)
-    assign("tsDataLp", tsDataLp, pos=1)
-    assign("responseOnsetRow", responseOnsetRow, pos=1)
-    assign("responseEndRow", responseEndRow, pos=1)
-    assign("answerRow", answerRow, pos=1)
+    assign("UPPrestimMeasurement", UPPrestimMeasurement, pos=1)
+    assign("LPPrestimMeasurement", LPPrestimMeasurement, pos=1)
+    
+    # assign("tsDataUp", tsDataUp, pos=1)
+    # assign("tsDataLp", tsDataLp, pos=1)
+    # assign("responseOnsetRow", responseOnsetRow, pos=1)
+    # assign("responseEndRow", responseEndRow, pos=1)
+    # assign("answerRow", answerRow, pos=1)
+    
+    # 2026Nov27
+    assign("artifactRowsUP", artifactRowsUP, pos=1)
+    assign("artifactRowsLP", artifactRowsLP, pos=1)
+    
+    # stop()
   }
   
   # if(all(i == 1, seriesName == "X", chartName == "02A" && segmentName == "C5")) {
@@ -282,117 +354,113 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
   # }
   
   
-  if( all(!is.na(c(UPMeasurement, LPMeasurement)), artifactPneumo, processArtifacts) ) {
-    
-    # processArtifacts is initialized in the NCCAASCII_init.R script
-    # artifactPneumo is initialized in the NCCAASCII_init.R script
-    
-    # source("~/Dropbox/R/NCCA_ASCII_Parse/checkPneumoArtifacts.R", echo=FALSE)
-    
-    # segmentDF$UPneumo_a <- "0"
-    # segmentDF$LPneumo_a <- "0"
-    # segmentDF$Artifacts_a <- "0"
-    
-    # call a function to check for artifacts  
-    artifactResultDF <- checkPneumoArtifactsFn(DAT=segmentDF ) 
-    # artifactResultDF is a data frame with 2 columns,
-    # for artifacts in the thoracic and abdominal sensor
-    
-    # View(artifactResultDF)
-    
-    # exclude the first sample and last sample for both columns
-    artifactResultDF[c(1,nrow(artifactResultDF)),] <- "0"
-    
-    # get the artifact indices for the upper and lower pneumo sensors
-    artifactRowsUp <- which(artifactResultDF$outVcU != "0")
-    artifactRowsLp <- which(artifactResultDF$outVcL != "0")
-    
-    # combine the artifacts for upper and lower
-    artifactRows2 <- sort(unique(c(artifactRowsUp, artifactRowsLp)))
-    
-    artifactResultDF$outVcU[artifactRowsUp]
-    
-    {
-      # select which artifacts to share with other sensors
-      # shareArtifacts <- c("ArtifactDB", "ArtifactAP")
-      shareArtifacts <- c("ArtifactBDB", "ArtifactAP")
-      # not shared 
-      # ArtifactDS - desynchronization
-      # ArtifactTonicity - tonicity (midline)
-      # ArtifactInst - instability (peak points)
-      # ArtifactBU ArtifactBL - biting and other activity, upper and lower
-      # ArtifactDBU ArtifactDBL - deep breaths, upper and lower (inner fence)
-      # ArtifactBDB - big deep breaths (outer fence), combined upper and lower
-      # ArtifactAP - apnea, combined upper and lower
-      # ArtifactBLU ArtifactBLU - baseline artifact (answer), upper and lower
-      
-      
-      
-      # combine sharedartifacts from thoracic and abdominal sensors
-      # retain only deep breath and apnea artifacts to share with other sensors
-      artifactRowsUpS <- which(artifactResultDF$outVcU %in% shareArtifacts)
-      artifactRowsLpS <- which(artifactResultDF$outVcL %in% shareArtifacts)
-      # combine the shared artifacts
-      artifactRowsS <- sort(unique(c(artifactRowsUpS, artifactRowsLpS)))
-    }
-    
-    # exclude artifact marks during the normal answer distortion artifacts
-    # before sharing the artifacts with other sensors
-    
-    # Oct 18, 2024 - this is already done during artifact extraction
-    # because some artifacts are removed and some are preserved at the verbal answer
-    # if(excludePneumoAnswerBuffer) {
-    #   artifactRowsUpS <- artifactRowsUpS[!(artifactRowsUpS %in% ansBuffRows)]
-    #   artifactRowsLpS <- artifactRowsLpS[!(artifactRowsLpS %in% ansBuffRows)]
-    #     
-    #   artifactRows <- artifactRows[!(artifactRows %in% ansBuffRows)]
-    #   
-    #   # artifactRowsUp <- artifactRowsUp[!(artifactRowsUp %in% ansBuffRows)]
-    #   # artifactRowsLp <- artifactRowsLp[!(artifactRowsLp %in% ansBuffRows)]
-    #   # 
-    #   # artifactRows2 <- artifactRows2[!(artifactRows2 %in% ansBuffRows)]
-    # }
-    
-    # submit the artifacts to the segment data frame - separately for upper and lower sensors
-    if(length(length(artifactRowsUp) > 0)) {
-      segmentDF$UPneumo_a[artifactRowsUp] <- "Artifact"
-    } 
-    if(length(length(artifactRowsLp) > 0)) {
-      segmentDF$LPneumo_a[artifactRowsLp] <- "Artifact"
-    } 
-  
-    if(integrateArtifacts) {
-      # only the deep breath and apnea artifacts to the shared artifact vector
-      segmentDF$Artifacts_a[artifactRowsS] <- "Artifact"
-    }
-    
-    # check for artifacts during the measured segment
-    measuredSegmentRows <- c((stimOnsetRow):(segEndRow))
-    artifactRows3 <- which(artifactRowsUp %in%  measuredSegmentRows)
-    artifactRows4 <- which(artifactRowsLp %in%  measuredSegmentRows)
-    artifactRows5 <- which(artifactRowsS %in%  measuredSegmentRows)
-    
-    # artifactRows3 <- sort(unique(c(artifactRowsUp, artifactRowsLp, artifactRowsS)))
-    # artifactCount3 <- which(artifactRows3 %in%  measuredSegmentRows)
-    # # which(artifactRows %in%  c((stimOnsetRow-round(pneumoAnsBuff * cps)):(segEndRow+15)))
-    
-    if(length(artifactRows3) > 0) {
-      # no feature extraction if artifacts exist within the measured segment
-      UPMeasurement <- NA
-    }
-    
-    if(length(artifactRows4) > 0) {
-      # no feature extraction if artifacts exist within the measured segment
-      LPMeasurement <- NA
-    }
-    
-    if(length(artifactRows5) > 0) {
-      # no feature extraction if artifacts exist within the measured segment
-      UPMeasurement <- NA
-      LPMeasurement <- NA
-    }
-    
-  } # end pneumo artifact section
+  # if( all(!is.na(c(UPMeasurement, LPMeasurement)), artifactPneumo, processArtifacts) ) {
+  #   
+  #   ## commented out 2026Nov10
+  #   
+  #   # processArtifacts is initialized in the NCCAASCII_init.R script
+  #   # artifactPneumo is initialized in the NCCAASCII_init.R script
+  #   
+  #   # redundant
+  #   # segmentDF$UPneumo_a <- "0"
+  #   # segmentDF$LPneumo_a <- "0"
+  #   # segmentDF$Artifacts_a <- "0"
+  #   
+  #   ## old function
+  #   # call a function to check for artifacts  
+  #   artifactResultDF <- checkPneumoArtifactsFn(DAT=segmentDF )
+  #   # artifactResultDF is a data frame with 2 columns,
+  #   # for artifacts in the thoracic and abdominal sensors
+  #   
+  #   # View(artifactResultDF)
+  #   
+  #   # exclude the first sample and last sample for both columns
+  #   artifactResultDF[c(1,nrow(artifactResultDF)),] <- "0"
+  #   
+  #   # get the artifact indices for the upper and lower pneumo sensors
+  #   artifactRowsUp <- which(artifactResultDF$outVcU != "0")
+  #   artifactRowsLp <- which(artifactResultDF$outVcL != "0")
+  #   
+  #   # combine the artifacts for upper and lower
+  #   artifactRows2 <- sort(unique(c(artifactRowsUp, artifactRowsLp)))
+  #   
+  #  
+  #   {
+  #     ### shared artifacts - shared with other sensors ###
+  #     
+  #     # select which artifacts to share with other sensors
+  #     # shareArtifacts <- c("ArtifactDB", "ArtifactAP")
+  #     shareArtifacts <- c("ArtifactBDB", "ArtifactAP")
+  #     # not shared 
+  #     # ArtifactDS - desynchronization
+  #     # ArtifactTonicity - tonicity (midline)
+  #     # ArtifactInst - instability (peak points)
+  #     # ArtifactBU ArtifactBL - biting and other activity, upper and lower
+  #     # ArtifactDBU ArtifactDBL - deep breaths, upper and lower (inner fence)
+  #     # ArtifactBDB - big deep breaths (outer fence), combined upper and lower
+  #     # ArtifactAP - apnea, combined upper and lower
+  #     # ArtifactBLU ArtifactBLU - baseline artifact (answer), upper and lower
+  #     
+  #     # combine sharedartifacts from thoracic and abdominal sensors
+  #     # retain only deep breath and apnea artifacts to share with other sensors
+  #     artifactRowsUpS <- which(artifactResultDF$outVcU %in% shareArtifacts)
+  #     artifactRowsLpS <- which(artifactResultDF$outVcL %in% shareArtifacts)
+  #     # combine the shared artifacts
+  #     artifactRowsS <- sort(unique(c(artifactRowsUpS, artifactRowsLpS)))
+  #   }
+  #   
+  #   {
+  #     ### answer distortion ###
+  #     
+  #     # exclude artifact marks during the normal answer distortion artifacts
+  #     # before sharing the artifacts with other sensors
+  #     
+  #     # now occurs during artifact extraction
+  #     
+  #   }
+  #   
+  #   # submit the artifacts to the segment data frame - separately for upper and lower sensors
+  #   if(length(length(artifactRowsUp) > 0)) {
+  #     segmentDF$UPneumo_a[artifactRowsUp] <- "Artifact"
+  #   } 
+  #   if(length(length(artifactRowsLp) > 0)) {
+  #     segmentDF$LPneumo_a[artifactRowsLp] <- "Artifact"
+  #   } 
+  #   
+  # } # end pneumo artifact section
+  # 
+  # #### submit the response indices to the time series data ####
+  # 
+  # {
+  #   
+  #   # Dec 8, 2023
+  #   # add the prestim onset to the 2 pneumo extract columns
+  #   segmentDF$UPneumoExtract[prestimOnset] <- "prestimOnsetRow"
+  #   segmentDF$LPneumoExtract[prestimOnset] <- "prestimOnsetRow"
+  #   segmentDF$UPneumoExtract[prestimOffset] <- "prestimOffsetRow"
+  #   segmentDF$LPneumoExtract[prestimOffset] <- "prestimOffsetRow"
+  #   
+  #   # add the stimulus and answer data to the 2 pneumo extract columns
+  #   segmentDF$UPneumoExtract[stimOnsetRow] <- "onsetRow"
+  #   segmentDF$LPneumoExtract[stimOnsetRow] <- "onsetRow"
+  #   segmentDF$UPneumoExtract[stimOffsetRow] <- "offsetRow"
+  #   segmentDF$LPneumoExtract[stimOffsetRow] <- "offsetRow"
+  #   segmentDF$UPneumoExtract[answerRow] <- "answerRow"
+  #   segmentDF$LPneumoExtract[answerRow] <- "answerRow"
+  #   
+  #   # add the response onset and response end data to the 2 pneumo extract columns
+  #   segmentDF$UPneumoExtract[responseOnsetRow] <- "responseOnsetRow"
+  #   segmentDF$LPneumoExtract[responseOnsetRow] <- "responseOnsetRow"
+  #   segmentDF$UPneumoExtract[responseEndRow] <- "responseEndRow"
+  #   segmentDF$LPneumoExtract[responseEndRow] <- "responseEndRow"
+  #   
+  #   # add the answer distortion buffer 
+  #   segmentDF$UPneumoExtract[aBuffOn] <- "aBuffOn"
+  #   segmentDF$UPneumoExtract[aBuffOff] <- "aBuffOff"
+  #   segmentDF$LPneumoExtract[aBuffOn] <- "aBuffOn"
+  #   segmentDF$LPneumoExtract[aBuffOff] <- "aBuffOff"  
+  #   
+  # }
   
   #### add the excursion values to the data frame ####
   
@@ -410,7 +478,8 @@ pneumoExtractFn <- function(segmentDF=segmentDF,
 
   {
 
-    ## pattern extraction is accomplished from a separate function called in the featureExtractionFn() ##
+    ## experimental pattern extraction is accomplished from a separate function,
+    ## also called in the  featureExtractionFn() ##
 
   }
   
