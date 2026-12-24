@@ -2118,7 +2118,7 @@ if(loadRDA2==TRUE) {
     }
   }
   
-  # source(file.path(RPath, 'workFlow_init.R'), echo=FALSE)
+  source(file.path(RPath, 'workFlow_init.R'), echo=FALSE)
   
   print(paste(length(uniqueExams), "exams selected"))
   print(uniqueExams)
@@ -2166,7 +2166,7 @@ if(isTRUE(printCharts)) {
  
 
 
-if(!exists("printSegments")) printSegments <- FALSE
+ if(!exists("printSegments")) printSegments <- FALSE
 # printSegments <- TRUE
 
 
