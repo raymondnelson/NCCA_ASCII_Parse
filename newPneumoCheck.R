@@ -1,4 +1,4 @@
-# R Functions to check for respiration artifacts during feature extraction
+# R Functions to check for respiration artifacts 
 # November 13, 2026
 # Raymond Nelson 
 ####
@@ -55,14 +55,6 @@ respDesyncFn <- function(diffVc=diffVc, inF=1.5, outF=3, fences="inner", side="b
   diffVc <- c(q2, diffVc, q2)
   ## compute the interquartile range of absolute mean differences.
   iqr <- abs(q3 - q1)
-  
-  ## adjust the min and max IQR to stabilize sensitivity
-  # the IQR will get very small, leading to increased sensitivity with stable data
-  # the IQR will get large with unstable data, leading to reduced sensitivity
-  # minIQR <- scaleVals['uPneumo'] * .33
-  # if(iqr <= minIQR) iqr <- minIQR
-  # maxIQR <- scaleVals['uPneumo'] * .67
-  # if(iqr >= maxIQR) iqr <- maxIQR
   
   ## set the Tukey fences
   # inner fences
@@ -188,7 +180,7 @@ respPeakInstabilityFn <- function(tsData=tsDataUp, med=q50U, offset=0) {
   # output is a vector of indices at which artifacts are found
   # artifacts are marked where upper or lower peaks are on an unexpected side of the mid line
   ### 
-  # this function calls the maxPeaks and minPeak functions
+  # this function calls the maxPeakFn and minPeakFn functions
   # in the sigProcHelper.R script
   ###
   
@@ -196,8 +188,8 @@ respPeakInstabilityFn <- function(tsData=tsDataUp, med=q50U, offset=0) {
   # if(length(med) < length(tsData)) med <- rep(med[1], times = length(tsData))
   
   ## call two functions to obtain the inhalation and exhalation peaks
-  maxPeaks <- maxPeak(x=tsData, y=round(.25*cps,0))
-  minPeaks <- minPeak(x=tsData, y=round(.25*cps,0))
+  maxPeaks <- maxPeakFn(x=tsData, y=round(.25*cps,0))
+  minPeaks <- minPeakFn(x=tsData, y=round(.25*cps,0))
   ## exclude the first and last indices
   maxPeaks <- maxPeaks[!(maxPeaks %in% c(1, length(tsData)))]
   minPeaks <- minPeaks[!(minPeaks %in% c(1, length(tsData)))]
@@ -295,29 +287,14 @@ respTukeyFn <- function(tsData=tsDataUp, inF=1.5, outF=3, peaks="both", fences="
   iqr <- abs(q3 - q1)
   ## fix the iqr for very stable or very unstable data
   {
-    # # sensitivity to DBs increases when the respiration data are very stable
-    # # this occurs because the iqr becomes restricted as a result of little variation
-    # # to reduce hypersensitivity a min iqr value 
-    # # can be obtained from the scalVals in the NCCAASCII_init.R scripe
-    # minIQR <- scaleVals['uPneumo'] * .15
-    # # commented out 2026Mar01
-    # # if(iqr <= minIQR) iqr <- minIQR
-    # # sensitivity to DBs decreases when the data are unstable
-    # # this is because the IQR becomes larger with more variation
-    # # to reduce hyposensitivyt the iqr can be replace with a max value
-    # maxIQR <- scaleVals['uPneumo'] * .67
-    # # commented out 2026Mar01
-    # # if(iqr >= maxIQR) iqr <- maxIQR
-  }
-  {
     ## call a function to get the inhalation peaks
-    maxPeaks <- maxPeak(tsData)
+    maxPeaks <- maxPeakFn(tsData)
     ## remove the first and last peaks if they occur at the begining or end of the data vector
     maxPeaks <- maxPeaks[!(maxPeaks %in% c(1,length(tsData)))]
     ## remove peaks that are below the median
     maxPeaks <- maxPeaks[tsData[maxPeaks] >= q2]
     ## call a function to get the exhalation troughs (lower peaks)
-    minPeaks <- minPeak(tsData)
+    minPeaks <- minPeakFn(tsData)
     ## remove the first and last peaks if they occur at the begining or end of the data vector
     minPeaks <- minPeaks[!(minPeaks %in% c(1,length(tsData)))]
     ## remove peaks that are above the mid line
@@ -445,6 +422,105 @@ minPeak <- function(x, y=round(.25*cps,0), firstLast=TRUE) {
 
 
 
+MASmooth <- function(x=myData, y=round(.25*cps,0), times=5) {
+  # R function to calculate a smoothed average of the time series data
+  # November 15, 2026
+  # Raymond Nelson
+  ####
+  # x input is a time series vector
+  # y input is the number of offset samples
+  # times is the number of times to smooth the data
+  ####
+  # initialize the output vector 
+  xOut <- x
+  # loop over the number of times
+  for (j in 1:times) {
+    # for loop to compute the moving average
+    # buffer will be double the offset value + 1
+    input_buffer <- x[1:(2*y+1)]
+    # starts at sample y + 1
+    for (i in (y+1):(length(x)-y)) { 
+      # replace the middle value of the buffer with the mean
+      xOut[i] <- mean(input_buffer) 
+      # increment the input buffer
+      input_buffer <- c(input_buffer[2:length(input_buffer)], x[i+y+1])
+    } 
+    # fix the start and end segments
+    xOut[1:y] <- xOut[y+1]
+    xOut[(length(xOut)-y):length(xOut)] <- xOut[length(xOut)-(y+1)]
+    # replace the input vector or the loop is ineffective
+    x <- xOut
+  } # end loop over j times
+  return(xOut)
+}
+
+
+
+peakLineFn <- function(tsData, peaks="upper", w=25) {
+  # R function to interpolate between peak segments of time series input data
+  # November 20, 2026
+  # Raymond Nelson
+  ####
+  # tsData is a vector of time series data (respiration, cardio, vasomotor, or EDA)
+  # peaks can be "upper" or "lower"
+  # w is the number of samples in the buffer used to search for upper or lower peaks
+  # w=15 for cardio and vasomotor, w=38 for respiration, w=360 for EDA, w=25 for seat activity
+  # output is a time-series vector interpolated values for upper or lower 
+  ####
+  if(!exists("peaks")) peaks <- "upper"
+  if(!exists("w")) w <- 25
+  # compute the peaks
+  peakIdcs <- c(1, length(tsData))
+  search_buffer <- tsData[1:(2*w+1)]
+  if(peaks=="lower") {
+    for (i in 2:(length(tsData)-(2*w))) {
+      # check to see if the middle value of the buffer is the max
+      if(search_buffer[(w+1)] != min(search_buffer)) {
+        # advance the search buffer without saving the index
+        search_buffer <- c(search_buffer[c(2:length(search_buffer))], tsData[c(i+(2*w)+1)])
+        next()
+      }
+      # advance the search buffer 1 sample after saving the index
+      peakIdcs <- c(peakIdcs, (w+i))
+      search_buffer <- c(search_buffer[c(2:length(search_buffer))], tsData[c(i+(2*w)+1)])
+    } 
+  } else if(peaks == "upper") {
+    for (i in 2:(length(tsData)-(2*w))) {
+      # check to see if the middle value of the buffer is the max
+      if(search_buffer[(w+1)] != max(search_buffer)) {
+        # advance the search buffer without saving the index
+        search_buffer <- c(search_buffer[c(2:length(search_buffer))], tsData[c(i+(2*w)+1)])
+        next()
+      }
+      # advance the search buffer 1 sample after saving the index
+      peakIdcs <- c(peakIdcs, (w+i))
+      search_buffer <- c(search_buffer[c(2:length(search_buffer))], tsData[c(i+(2*w)+1)])
+    } 
+  } else {
+    stop("peaks must be 'upper' or 'lower'")
+  }
+  peakIdcs <- sort(peakIdcs)
+  # get the peak values
+  peakVals <- tsData[peakIdcs]
+  # compute the differences
+  peakDistDiff <- diff(peakIdcs)
+  peakValDiff <- diff(peakVals)
+  # make sure the difference vectors are equal length
+  if (length(peakDistDiff) < length(peakValDiff)) {
+    stop("peaks and value must be the same length")
+  }
+  # calculate the vector of difference values for all peak samples
+  peakValDiff2 <- peakValDiff / peakDistDiff
+  # calculate a filled vector by repeating each difference value according to the difference between peaks
+  peakFill <- rep(peakValDiff2, times=peakDistDiff)
+  # compute the cummulative sum 
+  peakFill2 <- cumsum(c(tsData[1], peakFill))
+  # output
+  return(peakFill2)
+} # end peakLineFn()
+
+
+
 ########## main function ##############
 
 
@@ -492,17 +568,20 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
       stop("problem with pneumo data")
     }
     
-    # get the mid lines (slow moving average)
+    # get the mid lines (slow moving average) after scaling and offsetting
     tsMidU <- chartDF$c_UPneumoMid
     tsMidL <- chartDF$c_LPneumoMid
     
-    # tsMidU <- MASmooth(x=chartDF$c_UPneumoSm, y=round(12.5*cps,0), times=4)
-    # tsMidL <- MASmooth(x=chartDF$c_LPneumoSm, y=round(12.5*cps,0), times=4)
+    # can be done here
+    # tsMidU <- MASmooth(x=chartDF$c_UPneumoSm, y=round(7.5*cps,0), times=1)
+    # tsMidU <- MASmooth(x=tsMidU, y=round(2*cps,0), times=1)
+    # tsMidL <- MASmooth(x=chartDF$c_LPneumoSm, y=round(7.5*cps,0), times=1)
+    # tsMidL <- MASmooth(x=tsMidL, y=round(2*cps,0), times=1)
     
     # use the pneumo scale value for the distance
     # pnDist <- scaleVals[1] * 2
     
-    # offset the upper and lower pneumo mid lines
+    # offset the upper and lower pneumo mid lines to the median
     tsMidUa <- tsMidU - quantile(tsMidU, .5)
     tsMidLa <- tsMidL - quantile(tsMidL, .5)
     
@@ -531,10 +610,17 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     q75L <- chartDF$c_LPneumo_Q75[1]
     
     # get the inhalation and exhalation lines for the upper and lower pneumo
+    # computed during signal processing and again during scaling and offset
     tsInhU <- chartDF$c_UPneumoInh
     tsExhU <- chartDF$c_UPneumoExh
     tsInhL <- chartDF$c_LPneumoInh
     tsExhL <- chartDF$c_LPneumoExh
+    
+    # can also be computed here using the peakLineFn()
+    # tsInhU <- cpeakLineFn(tsData=hartDF$c_UPneumoSm, peaks="upper", w=25)
+    # tsExhU <- peakLineFn(tsData=hartDF$c_UPneumoSm, peaks="lower", w=25)
+    # tsInhL <- cpeakLineFn(tsData=hartDF$c_UPneumoSm, peaks="upper", w=25)
+    # tsExhL <- peakLineFn(tsData=hartDF$c_UPneumoSm, peaks="lower", w=25)
     
     # plot.ts(tsInhU)
     # plot.ts(tsMidU)
@@ -604,6 +690,8 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     assign("q60L", q60L, envir=.GlobalEnv)
     assign("q90L", q90L, envir=.GlobalEnv)
     
+    # stop()
+    
   }
   
   #### stop for inspection ####
@@ -611,7 +699,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
   {
     # stop()
     
-    # if(all(examName=="DDaveTestMikeA0",
+    # if(all(examName=="X001",
     #        seriesName=="1",
     #        chartName=="06A",
     #        segmentName=="C2")) {
@@ -653,10 +741,9 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     } 
   }
   
-  #### 1. evaluate the desynchronization and distance between the respiration data ####
+  #### 1. evaluate desynchronization between the upper and lower respiration data ####
   
   {
-    
     
     # plot.ts(diffVc)
     
@@ -678,7 +765,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     
   }
   
-  #### 2. evaluate the tonic stability of the respiration data using the mid line ####
+  #### 2. evaluate for tonic instability using the respiration mid line ####
   
   {
     
@@ -703,7 +790,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     
   }
   
-  #### 3. evaluate respiration instability using the inhalation and exhalation lines ####
+  #### 3. evaluate inhalation and exhalation instability  lines ####
   
   {
     
@@ -736,7 +823,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     
   }
   
-  #### 4. check for activity artifact - upper and lower peaks with unexpected values ####
+  #### 4. evaluate peak activity artifacts - upper and lower peaks with unexpected values ####
   
   {
     
@@ -755,7 +842,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     activityArtifactRowsUp <- activityArtifactRowsUp[!(activityArtifactRowsUp %in% ansBuffRows)]
     activityArtifactRowsLp <- activityArtifactRowsLp[!(activityArtifactRowsLp %in% ansBuffRows)]
     
-    # combine the upper and lower artifact vectors
+    # do not combine the upper and lower artifact vectors for these activity artifacts
     # activityArtifactRowsUL <- sort(unique(c(activityArtifactRowsUp, activityArtifactRowsLp)))
     
     # submit the activity artifacts to the output vectors
@@ -763,7 +850,38 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     outVcDF$outVcL[activityArtifactRowsLp] <- "ActivityArtifact"
   } 
   
-  #### 5. evaluate the data for deep breaths ####
+  #### 5. evaluate the data for respiration apnea ####
+  
+  {
+    
+    # apena activity is subject to a threashold value of 1% of the y-axis range
+    
+    # plot.ts(tsDataUp)
+    # plot.ts(tsDataLp)
+    
+    apneaArtifactUp <- respApneaFn(x=tsDataUp)
+    apneaArtifactLp <- respApneaFn(x=tsDataLp)
+    # artifacts are indicated when the segmented excursion length for a 3.75 second moving window, 
+    # equal to one respiration cycle at the median rate of 16 cpm
+    
+    # do not exclude artifacts surrounding the verbal answer
+    # apneaArtifactUp <- apneaArtifactUp[!(apneaArtifactUp %in% ansBuffRows)]
+    # apneaArtifactLp <- apneaArtifactLp[!(apneaArtifactLp %in% ansBuffRows)]
+    
+    # combine both respiration sensors
+    apneaArtifactsUL <- sort(unique(c(apneaArtifactUp, apneaArtifactLp)))
+    
+    # is not apnea if respiration activity is extant in one of the sensors
+    # apnea (cessation of breathing) occurs in both sensors
+    apneaArtifactsUL <- apneaArtifactsUL[which(apneaArtifactsUL %in% apneaArtifactUp & apneaArtifactsUL %in% apneaArtifactLp)]
+    
+    # submit apnea artifacts to both upper and lower sensors
+    outVcDF$outVcU[apneaArtifactsUL] <- "ArtifactAP"
+    outVcDF$outVcL[apneaArtifactsUL] <- "ArtifactAP"
+    
+  }
+  
+  #### 6. evaluate the data for deep breaths ####
   
   {
     
@@ -788,39 +906,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     
   } 
   
-  #### 6. evaluate the data for apnea ####
-  
-  {
-    
-    # apena activity is subject to a threashold value of 1% of the y-axis range
-    
-    # plot.ts(tsDataUp)
-    # plot.ts(tsDataLp)
-    
-    apneaArtifactUp <- respApneaFn(x=tsDataUp)
-    apneaArtifactLp <- respApneaFn(x=tsDataLp)
-    # artifacts are indicated when the segmented excursion length for a 3.75 second moving window, 
-    # equal to one respiration cycle at the median rate of 16 cpm
-    
-    
-    # do not exclude artifacts surrounding the verbal answer
-    # apneaArtifactUp <- apneaArtifactUp[!(apneaArtifactUp %in% ansBuffRows)]
-    # apneaArtifactLp <- apneaArtifactLp[!(apneaArtifactLp %in% ansBuffRows)]
-    
-    # combine both respiration sensors
-    apneaArtifactsUL <- sort(unique(c(apneaArtifactUp, apneaArtifactLp)))
-    
-    # is not apnea if respiration activity is extant in one of the sensors
-    # apnea (cessation of breathing) occurs in both sensors
-    apneaArtifactsUL <- apneaArtifactsUL[which(apneaArtifactsUL %in% apneaArtifactUp & apneaArtifactsUL %in% apneaArtifactLp)]
-    
-    # submit apnea artifacts to both upper and lower sensors
-    outVcDF$outVcU[apneaArtifactsUL] <- "ArtifactAP"
-    outVcDF$outVcL[apneaArtifactsUL] <- "ArtifactAP"
-    
-  }
-  
-  #### 7. evaluate the baseline for artifacts ####
+  #### 7. evaluate for respiration baseline for artifacts ####
   
   {
     
@@ -860,8 +946,8 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     # plot.ts(tsDataUp)
     # plot.ts(tsDataLp)
     
-    bigDeepBreathArtifactsUp <- respTukeyFn(tsData=tsDataUp, inF=1, outF=2, peaks="inhalation", fences="outer", side="upper")
-    bigDeepBreathArtifactsLp <- respTukeyFn(tsData=tsDataLp, inF=1, outF=2, peaks="inhalation", fences="outer", side="upper")
+    bigDeepBreathArtifactsUp <- respTukeyFn(tsData=tsDataUp, inF=1.5, outF=3, peaks="inhalation", fences="outer", side="upper")
+    bigDeepBreathArtifactsLp <- respTukeyFn(tsData=tsDataLp, inF=1.5, outF=3, peaks="inhalation", fences="outer", side="upper")
     # this function will return the row index where deep breath peaks are located
   
     # do not exclude artifacts surrounding the verbal answer for BIG deep breaths
@@ -875,7 +961,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     outVcDF$outVcL[deepBreathArtifactsUL] <- "ArtifactBDB"
   } 
   
-  #### 9. evaluate the baseline for BIG artifacts ####
+  #### 9. evaluate the data for BIG respiration baseline artifacts ####
   
   {
     
@@ -918,7 +1004,7 @@ newPneumoCheckFn <- function(chartDF=chartDF) {
     {
       # select which artifacts to share with other sensors
       # shareArtifacts <- c("ArtifactDB", "ArtifactAP")
-      shareArtifacts <- c("ArtifactDB", "ArtifactAP", "ArtifactsDBD", "ArtifactBBL")
+      shareArtifacts <- c("ArtifactDB", "ArtifactAP", "ArtifactBDB", "ArtifactBBL")
       
       artifactRowsUpS <- which(outVcDF$outVcU %in% shareArtifacts)
       artifactRowsLpS <- which(outVcDF$outVcL %in% shareArtifacts)
