@@ -785,7 +785,7 @@ ScaleOffsetDataFn <- function(x=uniqueExams,
               # truncate the lower boundary
               chartDF$c_Move1[chartDF$c_Move1 <= yMin] <- yMin
               
-              # scale and offset the additions activity channels
+              # scale and offset the additional activity channels
               chartDF$c_Move1MA <- MASmooth(x=chartDF$c_Move1, y=round(7.5*cps,0), times=1)
               
               # scale and offset the processed activity sensor data
@@ -795,11 +795,24 @@ ScaleOffsetDataFn <- function(x=uniqueExams,
               # make a new processed activity data
               # was y=round(.0625*cps,0) 2020-06-6
               chartDF$c_Move1Proc <- MASmooth(x=chartDF$c_Move1, y=round(.5*cps,0), times=1)
+              # chartDF$c_Move1Proc <- lowPass.0954537Hz.2nd(x=chartDF$c_Move1)
+              # chartDF$c_Move1Proc <- lowPass.0954537Hz.2nd(x=rev(chartDF$c_Move1Proc))
+              
+              # chartDF$c_Move1Proc <- bandStop.8hz2hz.4thOrder(x=chartDF$c_Move1)
+              
+              # chartDF$c_Move1Proc <- lowPass.11784Hz(x=chartDF$c_Move1)
+              # chartDF$c_Move1Proc <- lowPass.11784Hz(x=rev(chartDF$c_Move1Proc))
+              
+              # 2026Nov20 additional smoothing to reduce puse noise for some cases
+              # chartDF$c_Move1Proc <- MASmooth(x=chartDF$c_Move1Proc, y=round(.25*cps,0), times=1)
+              # additional smoothing can be done during artifact extraction
+              
+              # compute the mid-line
               chartDF$c_Move1ProcMA <- MASmooth(x=chartDF$c_Move1Proc, y=round(15*cps,0), times=1)
               
               # scale and offset the additional activity channels
               # 2025Apr22 adjusted the buffer and cyclic portion for these functions
-              activityRate <- ratePerMin(chartDF$c_Move1Proc,buffer=8,peaks="upper",lowPass=TRUE)
+              activityRate <- ratePerMin(chartDF$c_Move1Proc,buffer=8,peaks="upper",lowPass=TRUE) 
               activityBufferLen <- bufferLenFn(activityRate, y=.3)
               
               maxOut <- maxPeak(x=chartDF$c_Move1Proc, y=activityBufferLen)
