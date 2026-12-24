@@ -128,7 +128,7 @@
     showPTTPTT <- FALSE
     
     showManualEDA <- TRUE
-    showManualEDA <- FALSE
+    # showManualEDA <- FALSE
     
     # Jan 17, 2023
     # second EDA sensor
@@ -1281,12 +1281,12 @@ for(i in 1:length(uniqueExams)) {
             g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=uPnQ3), color="blue3", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
             # upper pneumo tukey fences
             uPnIQR <- uPnQ3 - uPnQ1
-            uPnInnerFenceUpper <- uPnQ3 + (1 * uPnIQR)
-            uPnInnerFenceLower <- uPnQ1 - (1 * uPnIQR)
-            uPnOuterFenceUpper <- uPnQ3 + (2 * uPnIQR)
-            uPnOuterFenceLower <- uPnQ1 - (2 * uPnIQR)
-            # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=uPnInnerFenceUpper), color="red", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
-            # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=uPnInnerFenceLower), color="red", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
+            uPnInnerFenceUpper <- uPnQ3 + (1.5 * uPnIQR)
+            uPnInnerFenceLower <- uPnQ1 - (1.5 * uPnIQR)
+            uPnOuterFenceUpper <- uPnQ3 + (3 * uPnIQR)
+            uPnOuterFenceLower <- uPnQ1 - (3 * uPnIQR)
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=uPnInnerFenceUpper), color="red", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=uPnInnerFenceLower), color="red", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=uPnOuterFenceUpper), color="red", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=uPnOuterFenceLower), color="red", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
           }
@@ -1301,8 +1301,8 @@ for(i in 1:length(uniqueExams)) {
           g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_LPneumoMid), color="blue4", linewidth=.15, alpha=.8) # + coord_cartesian(ylim=c(yMin, yMax))
           if(showPeakLines) {
             # inhalation exhalation lines
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_LPneumoInh), color="grey60", linewidth=.1, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_LPneumoExh), color="grey60", linewidth=.1, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_LPneumoInh), color="grey60", linewidth=.125, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_LPneumoExh), color="grey60", linewidth=.125, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
           }
           if(showQuartileLines) {
             # lower pneumo quantiles
@@ -1314,12 +1314,12 @@ for(i in 1:length(uniqueExams)) {
             g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=lPnQ3), color="blue3", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
             # lower pneumo tukey fences
             lPnIQR <- lPnQ3 - lPnQ1
-            lPnInnerFenceUpper <- lPnQ3 + (1 * lPnIQR)
-            lPnInnerFenceLower <- lPnQ1 - (1 * lPnIQR)
-            lPnOuterFenceUpper <- lPnQ3 + (2 * lPnIQR)
-            lPnOuterFenceLower <- lPnQ1 - (2 * lPnIQR)
-            # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=lPnInnerFenceUpper), color="orange", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
-            # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=lPnInnerFenceLower), color="orange", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
+            lPnInnerFenceUpper <- lPnQ3 + (1.5 * lPnIQR)
+            lPnInnerFenceLower <- lPnQ1 - (1.5 * lPnIQR)
+            lPnOuterFenceUpper <- lPnQ3 + (3 * lPnIQR)
+            lPnOuterFenceLower <- lPnQ1 - (3 * lPnIQR)
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=lPnInnerFenceUpper), color="orange", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=lPnInnerFenceLower), color="orange", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=lPnOuterFenceUpper), color="orange", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=lPnOuterFenceLower), color="orange", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
           }
@@ -1351,8 +1351,8 @@ for(i in 1:length(uniqueExams)) {
           }
           if(showPeakLines) {
             # systolic diastolic peak lines
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_CardioDiastolic), color="grey60", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_CardioSystolic), color="grey60", linewidth=.125, alpha=.6) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_CardioDiastolic), color="grey60", linewidth=.125, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_CardioSystolic), color="grey60", linewidth=.125, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
           }
           if(showQuartileLines) {
             # cardio quartile lines
@@ -1401,8 +1401,8 @@ for(i in 1:length(uniqueExams)) {
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_AutoEDAMid), color="grey60", linewidth=.15, alpha=.4) # + coord_cartesian(ylim=c(yMin, yMax))
             if(showPeakLines) {
               # auto EDA wire frame lines
-              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_AutoEDAPeak), color="grey60", linewidth=.15) # + coord_cartesian(ylim=c(yMin, yMax))
-              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_AutoEDABase), color="grey60", linewidth=.15) # + coord_cartesian(ylim=c(yMin, yMax))
+              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_AutoEDAPeak), color="grey60", alpha=.75, linewidth=.125) # + coord_cartesian(ylim=c(yMin, yMax))
+              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_AutoEDABase), color="grey60", alpha=.75, linewidth=.125) # + coord_cartesian(ylim=c(yMin, yMax))
             }
             if(showQuartileLines) {
               # Auto EDA quartile lines
@@ -1423,8 +1423,8 @@ for(i in 1:length(uniqueExams)) {
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_ManualEDA), color="blue2", linewidth=.5) # + coord_cartesian(ylim=c(yMin, yMax))
             if(showPeakLines) {
               # Manual wire frame 
-              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_ManualEDAPeak), color="grey60", linewidth=.15) # + coord_cartesian(ylim=c(yMin, yMax))
-              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_ManualEDABase), color="grey60", linewidth=.15) # + coord_cartesian(ylim=c(yMin, yMax))
+              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_ManualEDAPeak), color="grey60", alpha=.75, linewidth=.125) # + coord_cartesian(ylim=c(yMin, yMax))
+              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_ManualEDABase), color="grey60", alpha=.75, linewidth=.125) # + coord_cartesian(ylim=c(yMin, yMax))
             }
           }
           
@@ -1449,8 +1449,8 @@ for(i in 1:length(uniqueExams)) {
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_PPG1MA), color="brown", linewidth=.15) # + coord_cartesian(ylim=c(yMin, yMax))
             if(showPeakLines) {
               # systolic diastolic peak lines
-              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_PPG1Max), color="grey60", linewidth=.15) # + coord_cartesian(ylim=c(yMin, yMax))
-              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_PPG1Min), color="grey60", linewidth=.15) # + coord_cartesian(ylim=c(yMin, yMax))
+              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_PPG1Max), alpha=.75, color="grey60", linewidth=.125) # + coord_cartesian(ylim=c(yMin, yMax))
+              g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_PPG1Min), alpha=.75, color="grey60", linewidth=.125) # + coord_cartesian(ylim=c(yMin, yMax))
             }
             if(showQuartileLines) {
               # PPG1 quantiles
@@ -1477,8 +1477,8 @@ for(i in 1:length(uniqueExams)) {
           # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_Move1Abstrct1), color="grey35", linewidth=.25) # + coord_cartesian(ylim=c(yMin, yMax))
           if(showPeakLines) {
             # upper and lower peak lines
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_Move1Min), color="grey60", linewidth=.1, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_Move1Max), color="grey60", linewidth=.1, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_Move1Min), color="grey60", linewidth=.125, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
+            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=c_Move1Max), color="grey60", linewidth=.125, alpha=.75) # + coord_cartesian(ylim=c(yMin, yMax))
           }
           if(showQuartileLines) {
             # Move1 quantiles
@@ -1501,8 +1501,8 @@ for(i in 1:length(uniqueExams)) {
             activityOuterFenceUpper <- activityQ3 + (2 * activityIQR)
             activityOuterFenceLower <- activityQ1 - (2 * activityIQR)
             # Move1 Tukey fences
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=activityInnerFenceUpper), color="red", linewidth=.125, alpha=.4) # + coord_cartesian(ylim=c(yMin, yMax))
-            g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=activityInnerFenceLower), color="red", linewidth=.125, alpha=.4) # + coord_cartesian(ylim=c(yMin, yMax))
+            # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=activityInnerFenceUpper), color="red", linewidth=.125, alpha=.4) # + coord_cartesian(ylim=c(yMin, yMax))
+            # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=activityInnerFenceLower), color="red", linewidth=.125, alpha=.4) # + coord_cartesian(ylim=c(yMin, yMax))
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=activityOuterFenceUpper), color="red", linewidth=.125, alpha=.4) # + coord_cartesian(ylim=c(yMin, yMax))
             # g <- g + geom_line(data=chartDF, aes(x=(1:nrow(chartDF)), y=activityOuterFenceLower), color="red", linewidth=.125, alpha=.4) # + coord_cartesian(ylim=c(yMin, yMax))
           }
